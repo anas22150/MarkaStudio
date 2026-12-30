@@ -63,7 +63,7 @@ class MainActivity : Activity() {
             gravity = Gravity.CENTER_HORIZONTAL
             setPadding(0, 8, 0, 16)
         })
-        page.addView(makeButton("إعداد مفتاح OpenAI") { showApiSettings() })
+        page.addView(makeButton("إعداد Cloudflare AI") { showCloudflareSettings() })
         page.addView(makeButton("اختيار ملف PDF أو صورة") { choose(pickInput, "*/*") })
         page.addView(makeButton("رفع شعار PNG أو JPG (اختياري)") { choose(pickLogo, "image/*") })
         page.addView(label("وصف الشعار لإنشائه بالذكاء الاصطناعي"))
@@ -119,76 +119,66 @@ class MainActivity : Activity() {
         layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = 7 }
     }
 
-    private fun showApiSettings() {
+    private fun showCloudflareSettings() {
         val box = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(20, 8, 20, 0)
         }
-        val keyInput = EditText(this).apply {
-            hint = "الصق مفتاح API هنا"
+        val accountInput = EditText(this).apply {
+            hint = "Cloudflare Account ID"
+            setSingleLine(true)
+            setText(readSecret("cf_account"))
+        }
+        val tokenInput = EditText(this).apply {
+            hint = "Cloudflare API Token"
             inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD
             setSingleLine(true)
         }
-        box.addView(keyInput)
+        box.addView(accountInput)
+        box.addView(tokenInput)
         box.addView(TextView(this).apply {
-            text = if (readApiKey() == null) "لا يوجد مفتاح محفوظ على هذا الجهاز." else "يوجد مفتاح محفوظ مشفّراً على هذا الجهاز."
+            text = if (readSecret("cf_token") == null) "أدخل بيانات Cloudflare؛ ستحفظ مشفّرة على الجهاز." else "يوجد رمز Cloudflare محفوظ مشفّراً على الجهاز."
             textSize = 12f
             setPadding(0, 8, 0, 0)
         })
         val dialog = AlertDialog.Builder(this)
-            .setTitle("إعداد مفتاح OpenAI")
+            .setTitle("إعداد Cloudflare Workers AI")
             .setView(box)
-            .setPositiveButton("حفظ") { _, _ ->
-                val key = keyInput.text.toString().trim()
-                if (key.isBlank()) {
-                    status.text = "أدخل المفتاح أولاً."
-                } else try {
-                    saveApiKey(key)
-                    keyInput.text.clear()
-                    status.text = "تم حفظ المفتاح مشفّراً على الجهاز."
-                } catch (e: Exception) {
-                    status.text = "تعذر حفظ المفتاح: ${e.localizedMessage}"
-                }
-            }
-            .setNeutralButton("اختبار الاتصال") { _, _ ->
-                val typed = keyInput.text.toString().trim()
-                val key = typed.ifBlank { readApiKey() }
-                if (key.isNullOrBlank()) status.text = "أدخل المفتاح أو احفظه أولاً."
-                else testApiKey(key)
-            }
-            .setNegativeButton("حذف المفتاح") { _, _ ->
-                prefs.edit().remove("openai_key").apply()
-                status.text = "تم حذف المفتاح المحفوظ من هذا الجهاز."
+            .setPositiveButton("حفظ", null)
+            .setNeutralButton("اختبار الرمز", null)
+            .setNegativeButton("حذف البيانات") { _, _ ->
+                prefs.edit().remove("cf_account").remove("cf_token").apply()
+                status.text = "تم حذف بيانات Cloudflare من هذا الجهاز."
             }
             .create()
         dialog.setOnShowListener {
             dialog.getButton(AlertDialog.BUTTON_NEUTRAL).setOnClickListener {
-                val typed = keyInput.text.toString().trim()
-                val key = typed.ifBlank { readApiKey() }
-                if (key.isNullOrBlank()) status.text = "أدخل المفتاح أو احفظه أولاً."
-                else testApiKey(key)
+                val token = tokenInput.text.toString().trim().ifBlank { readSecret("cf_token") ?: "" }
+                if (token.isBlank()) status.text = "أدخل API Token أولاً."
+                else testCloudflareToken(token)
             }
             dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
-                val key = keyInput.text.toString().trim()
-                if (key.isBlank()) {
-                    status.text = "أدخل المفتاح أولاً."
+                val account = accountInput.text.toString().trim()
+                val token = tokenInput.text.toString().trim()
+                if (account.isBlank() || token.isBlank()) {
+                    status.text = "أدخل Account ID وAPI Token."
                 } else try {
-                    saveApiKey(key)
-                    keyInput.text.clear()
-                    status.text = "تم حفظ المفتاح مشفّراً على الجهاز."
+                    saveSecret("cf_account", account)
+                    saveSecret("cf_token", token)
+                    tokenInput.text.clear()
+                    status.text = "تم حفظ بيانات Cloudflare مشفّرة على الجهاز."
                     dialog.dismiss()
                 } catch (e: Exception) {
-                    status.text = "تعذر حفظ المفتاح: ${e.localizedMessage}"
+                    status.text = "تعذر حفظ البيانات: \${e.localizedMessage}"
                 }
             }
         }
         dialog.show()
-        dialog.getButton(AlertDialog.BUTTON_POSITIVE).text = "حفظ"
     }
 
     private fun getSecretKey(): SecretKey {
         val store = KeyStore.getInstance("AndroidKeyStore").apply { load(null) }
-        val alias = "MarkaStudio_OpenAI_AES"
+        val alias = "MarkaStudio_Cloudflare_AES"
         val existing = store.getKey(alias, null)
         if (existing is SecretKey) return existing
         val generator = KeyGenerator.getInstance(KeyProperties.KEY_ALGORITHM_AES, "AndroidKeyStore")
@@ -201,18 +191,18 @@ class MainActivity : Activity() {
         return generator.generateKey()
     }
 
-    private fun saveApiKey(value: String) {
+    private fun saveSecret(name: String, value: String) {
         val cipher = Cipher.getInstance("AES/GCM/NoPadding")
         cipher.init(Cipher.ENCRYPT_MODE, getSecretKey())
         val encrypted = cipher.doFinal(value.toByteArray(Charsets.UTF_8))
         val encoded = Base64.getEncoder().encodeToString(cipher.iv) + ":" +
             Base64.getEncoder().encodeToString(encrypted)
-        prefs.edit().putString("openai_key", encoded).apply()
+        prefs.edit().putString(name, encoded).apply()
     }
 
-    private fun readApiKey(): String? {
+    private fun readSecret(name: String): String? {
         return try {
-            val saved = prefs.getString("openai_key", null) ?: return null
+            val saved = prefs.getString(name, null) ?: return null
             val parts = saved.split(":")
             if (parts.size != 2) return null
             val iv = Base64.getDecoder().decode(parts[0])
@@ -223,21 +213,24 @@ class MainActivity : Activity() {
         } catch (_: Exception) { null }
     }
 
-    private fun testApiKey(key: String) {
-        status.text = "جارٍ اختبار الاتصال..."
+    private fun testCloudflareToken(token: String) {
+        status.text = "جارٍ اختبار رمز Cloudflare..."
         executor.execute {
             val result = try {
-                val conn = (URL("https://api.openai.com/v1/models").openConnection() as HttpURLConnection)
+                val conn = (URL("https://api.cloudflare.com/client/v4/user/tokens/verify").openConnection() as HttpURLConnection)
                 conn.requestMethod = "GET"
                 conn.connectTimeout = 15000
                 conn.readTimeout = 15000
-                conn.setRequestProperty("Authorization", "Bearer $key")
+                conn.setRequestProperty("Authorization", "Bearer $token")
                 val code = conn.responseCode
+                val response = (if (code in 200..299) conn.inputStream else conn.errorStream)
+                    ?.bufferedReader()?.use { it.readText() } ?: ""
                 conn.disconnect()
-                if (code in 200..299) "نجح الاتصال. المفتاح صالح للوصول إلى واجهة النماذج."
-                else "فشل الاختبار (HTTP $code). راجع المفتاح وصلاحيات الحساب."
+                if (code in 200..299 && JSONObject(response).optBoolean("success"))
+                    "نجح اختبار الرمز. تأكد أن لديه صلاحيات Workers AI."
+                else "فشل الاختبار (HTTP $code). راجع الرمز وصلاحياته."
             } catch (e: Exception) {
-                "تعذر الاتصال: ${e.localizedMessage ?: "تحقق من الإنترنت"}"
+                "تعذر الاتصال: \${e.localizedMessage ?: "تحقق من الإنترنت"}"
             }
             mainHandler.post { status.text = result }
         }
@@ -246,22 +239,26 @@ class MainActivity : Activity() {
     private fun generateAiLogo() {
         val prompt = aiPrompt.text.toString().trim()
         if (prompt.isBlank()) { status.text = "اكتب وصف الشعار أولاً."; return }
-        val key = readApiKey()
-        if (key.isNullOrBlank()) { status.text = "احفظ مفتاح OpenAI من زر إعداد المفتاح أولاً."; return }
-        status.text = "جارٍ إنشاء الشعار بالذكاء الاصطناعي..."
+        val account = readSecret("cf_account")
+        val token = readSecret("cf_token")
+        if (account.isNullOrBlank() || token.isNullOrBlank()) {
+            status.text = "أدخل Cloudflare Account ID وAPI Token من زر إعداد Cloudflare AI أولاً."
+            return
+        }
+        status.text = "جارٍ إنشاء الشعار عبر Cloudflare Workers AI..."
         executor.execute {
             try {
-                val conn = (URL("https://api.openai.com/v1/images/generations").openConnection() as HttpURLConnection)
+                val endpoint = "https://api.cloudflare.com/client/v4/accounts/$account/ai/run/@cf/black-forest-labs/flux-1-schnell"
+                val conn = (URL(endpoint).openConnection() as HttpURLConnection)
                 conn.requestMethod = "POST"
                 conn.connectTimeout = 30000
                 conn.readTimeout = 120000
                 conn.doOutput = true
-                conn.setRequestProperty("Authorization", "Bearer $key")
+                conn.setRequestProperty("Authorization", "Bearer $token")
                 conn.setRequestProperty("Content-Type", "application/json")
                 val body = JSONObject()
-                    .put("model", "gpt-image-1")
                     .put("prompt", "Create a clean, professional watermark logo. $prompt. Centered composition, crisp edges, no mockup.")
-                    .put("size", "1024x1024")
+                    .put("steps", 4)
                     .toString()
                 conn.outputStream.use { it.write(body.toByteArray(Charsets.UTF_8)) }
                 val code = conn.responseCode
@@ -269,10 +266,14 @@ class MainActivity : Activity() {
                     ?.bufferedReader()?.use { it.readText() } ?: ""
                 conn.disconnect()
                 if (code !in 200..299) {
-                    val message = try { JSONObject(response).optJSONObject("error")?.optString("message") } catch (_: Exception) { null }
+                    val message = try {
+                        val obj = JSONObject(response)
+                        obj.optJSONArray("errors")?.optJSONObject(0)?.optString("message")
+                            ?: obj.optJSONObject("error")?.optString("message")
+                    } catch (_: Exception) { null }
                     throw IllegalStateException(message?.takeIf { it.isNotBlank() } ?: "HTTP $code")
                 }
-                val encoded = JSONObject(response).getJSONArray("data").getJSONObject(0).getString("b64_json")
+                val encoded = JSONObject(response).getJSONObject("result").getString("image")
                 val bytes = Base64.getDecoder().decode(encoded)
                 val bitmap = BitmapFactory.decodeByteArray(bytes, 0, bytes.size)
                     ?: throw IllegalStateException("تعذر قراءة الصورة الناتجة")
@@ -283,7 +284,7 @@ class MainActivity : Activity() {
                     status.text = "تم إنشاء الشعار. سيُستخدم عند تصدير العلامة المائية."
                 }
             } catch (e: Exception) {
-                mainHandler.post { status.text = "تعذر إنشاء الشعار: ${e.localizedMessage ?: "خطأ غير معروف"}" }
+                mainHandler.post { status.text = "تعذر إنشاء الشعار: \${e.localizedMessage ?: "خطأ غير معروف"}" }
             }
         }
     }
