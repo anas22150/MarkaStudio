@@ -230,7 +230,7 @@ class MainActivity : Activity() {
                     "نجح اختبار الرمز. تأكد أن لديه صلاحيات Workers AI."
                 else "فشل الاختبار (HTTP $code). راجع الرمز وصلاحياته."
             } catch (e: Exception) {
-                "تعذر الاتصال: \${e.localizedMessage ?: "تحقق من الإنترنت"}"
+                "تعذر الاتصال: ${e.localizedMessage ?: "تحقق من الإنترنت"}"
             }
             mainHandler.post { status.text = result }
         }
@@ -284,7 +284,7 @@ class MainActivity : Activity() {
                     status.text = "تم إنشاء الشعار. سيُستخدم عند تصدير العلامة المائية."
                 }
             } catch (e: Exception) {
-                mainHandler.post { status.text = "تعذر إنشاء الشعار: \${e.localizedMessage ?: "خطأ غير معروف"}" }
+                mainHandler.post { status.text = "تعذر إنشاء الشعار: ${e.localizedMessage ?: "خطأ غير معروف"}" }
             }
         }
     }
