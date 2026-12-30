@@ -156,7 +156,7 @@ class MainActivity : Activity() {
                 if (key.isNullOrBlank()) status.text = "أدخل المفتاح أو احفظه أولاً."
                 else testApiKey(key)
             }
-            .setNegativeButton("إغلاق", null)
+            .setNegativeButton("حذف المفتاح") { _, _ ->\n                prefs.edit().remove("openai_key").apply()\n                status.text = "تم حذف المفتاح المحفوظ من هذا الجهاز."\n            }
             .create()
         dialog.setOnShowListener {
             dialog.getButton(AlertDialog.BUTTON_NEUTRAL).setOnClickListener {
