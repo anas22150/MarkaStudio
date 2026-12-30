@@ -46,77 +46,188 @@ class MainActivity : Activity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        val navy = Color.rgb(20, 32, 58)
+        val blue = Color.rgb(48, 105, 220)
+        val muted = Color.rgb(112, 122, 142)
         val page = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(24, 30, 24, 24)
-            setBackgroundColor(Color.rgb(247, 248, 252))
+            setPadding(18, 22, 18, 28)
+            setBackgroundColor(Color.rgb(242, 245, 251))
         }
-        page.addView(TextView(this).apply {
-            text = "Marka Studio"
+        val hero = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(22, 24, 22, 22)
+            background = android.graphics.drawable.GradientDrawable(
+                android.graphics.drawable.GradientDrawable.Orientation.TL_BR,
+                intArrayOf(navy, Color.rgb(38, 67, 112))
+            ).apply { cornerRadius = 28f }
+        }
+        hero.addView(TextView(this).apply {
+            text = "✦  MARKA STUDIO"
+            textSize = 12f
+            letterSpacing = .16f
+            setTextColor(Color.rgb(177, 204, 255))
+        })
+        hero.addView(TextView(this).apply {
+            text = "خلّي علامتك\nتسيب بصمتها"
             textSize = 29f
-            setTextColor(Color.rgb(25, 43, 74))
-            gravity = Gravity.CENTER_HORIZONTAL
+            setLineSpacing(2f, 1.05f)
+            setTextColor(Color.WHITE)
+            typeface = Typeface.DEFAULT_BOLD
+            setPadding(0, 13, 0, 5)
         })
-        page.addView(TextView(this).apply {
-            text = "أضف علامتك المائية إلى ملفاتك"
-            textSize = 16f
-            gravity = Gravity.CENTER_HORIZONTAL
-            setPadding(0, 8, 0, 16)
+        hero.addView(TextView(this).apply {
+            text = "أضف شعارك أو اسمك إلى ملفات PDF والصور بسهولة."
+            textSize = 14f
+            setTextColor(Color.rgb(218, 226, 241))
         })
-        page.addView(makeButton("إعداد Cloudflare AI") { showCloudflareSettings() })
-        page.addView(makeButton("اختيار ملف PDF أو صورة") { choose(pickInput, "*/*") })
-        page.addView(makeButton("رفع شعار PNG أو JPG (اختياري)") { choose(pickLogo, "image/*") })
-        page.addView(label("وصف الشعار لإنشائه بالذكاء الاصطناعي"))
+        page.addView(hero, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = 16 })
+
+        val settings = makeSection("01", "إعدادات الذكاء الاصطناعي", "اربط Cloudflare لإنشاء شعار جديد")
+        settings.addView(makeButton("إعداد Cloudflare AI", true) { showCloudflareSettings() })
+        page.addView(settings)
+
+        val files = makeSection("02", "ملفاتك", "اختر المستند أو الصورة التي تريد إضافة العلامة إليها")
+        files.addView(makeButton("اختيار ملف PDF أو صورة", true) { choose(pickInput, "*/*") })
+        files.addView(makeButton("رفع شعار من الجهاز", false) { choose(pickLogo, "image/*") })
+        page.addView(files)
+
+        val logo = makeSection("03", "إنشاء شعار", "اكتب وصفًا مختصرًا للشعار الذي تريده")
         aiPrompt = EditText(this).apply {
-            hint = "مثال: شعار بسيط باسم Marka Studio باللون الأزرق"
+            hint = "مثال: شعار أنيق باسم Marka Studio باللون الأزرق"
             minLines = 2
             gravity = Gravity.TOP
+            textSize = 14f
+            setPadding(14, 12, 14, 12)
+            background = roundedField()
         }
-        page.addView(aiPrompt)
-        page.addView(makeButton("إنشاء شعار بالذكاء الاصطناعي") { generateAiLogo() })
-        page.addView(label("نص العلامة المائية"))
-        watermark = EditText(this).apply { hint = "اكتب اسمك أو علامتك"; setSingleLine(true) }
-        page.addView(watermark)
-        page.addView(label("الشفافية"))
+        logo.addView(aiPrompt, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = 10 })
+        logo.addView(makeButton("✦  إنشاء الشعار بالذكاء الاصطناعي", true) { generateAiLogo() })
+        page.addView(logo)
+
+        val mark = makeSection("04", "تخصيص العلامة المائية", "اكتب النص واضبط مظهره ومكانه")
+        watermark = EditText(this).apply {
+            hint = "اسمك أو اسم علامتك التجارية"
+            setSingleLine(true)
+            textSize = 14f
+            setPadding(14, 12, 14, 12)
+            background = roundedField()
+        }
+        mark.addView(watermark)
+        mark.addView(label("الشفافية"))
         opacity = SeekBar(this).apply { max = 100; progress = 28 }
-        page.addView(opacity)
-        page.addView(label("حجم العلامة"))
+        mark.addView(opacity)
+        mark.addView(label("حجم العلامة"))
         scale = SeekBar(this).apply { max = 100; progress = 35 }
-        page.addView(scale)
-        page.addView(label("موضع العلامة"))
+        mark.addView(scale)
+        mark.addView(label("موضع العلامة"))
         position = Spinner(this).apply {
             adapter = ArrayAdapter(this@MainActivity, android.R.layout.simple_spinner_dropdown_item,
                 listOf("منتصف الصفحة", "أعلى اليمين", "أعلى اليسار", "أسفل اليمين", "أسفل اليسار"))
         }
-        page.addView(position)
-        page.addView(makeButton("تصدير نسخة بعلامتي") { exportFile() })
+        mark.addView(position)
+        page.addView(mark)
+
+        val export = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(17, 17, 17, 17)
+            background = android.graphics.drawable.GradientDrawable().apply {
+                setColor(Color.rgb(229, 238, 255))
+                cornerRadius = 22f
+            }
+        }
+        export.addView(TextView(this).apply {
+            text = "جاهز للتصدير؟"
+            textSize = 18f
+            typeface = Typeface.DEFAULT_BOLD
+            setTextColor(navy)
+        })
+        export.addView(TextView(this).apply {
+            text = "سيتم إنشاء نسخة جديدة مع الحفاظ على الملف الأصلي."
+            textSize = 13f
+            setTextColor(muted)
+            setPadding(0, 5, 0, 12)
+        })
+        export.addView(makeButton("تصدير الملف بعلامتي  →", true) { exportFile() })
+        page.addView(export, LinearLayout.LayoutParams(-1, -2).apply { topMargin = 4; bottomMargin = 14 })
+
         status = TextView(this).apply {
-            text = "اختر ملفاً للبدء."
-            textSize = 14f
-            setTextColor(Color.DKGRAY)
-            setPadding(0, 18, 0, 0)
+            text = "●  اختر ملفًا للبدء."
+            textSize = 13f
+            setTextColor(Color.rgb(35, 45, 65))
+            setPadding(15, 14, 15, 14)
+            background = android.graphics.drawable.GradientDrawable().apply {
+                setColor(Color.WHITE)
+                cornerRadius = 16f
+                setStroke(1, Color.rgb(225, 230, 240))
+            }
         }
         page.addView(status)
         page.addView(TextView(this).apply {
-            text = "يتم حفظ نسخة جديدة ولا يتم تعديل الملف الأصلي. استخدم البرنامج مع الملفات التي تملك حق تعديلها."
-            textSize = 12f
-            setTextColor(Color.GRAY)
-            setPadding(0, 24, 0, 0)
+            text = "Marka Studio  •  ملفاتك الأصلية تظل كما هي"
+            textSize = 11f
+            gravity = Gravity.CENTER
+            setTextColor(muted)
+            setPadding(0, 18, 0, 0)
         })
-        setContentView(ScrollView(this).apply { addView(page) })
+        setContentView(ScrollView(this).apply { isFillViewport = true; addView(page) })
+    }
+
+    private fun makeSection(number: String, title: String, subtitle: String): LinearLayout {
+        val box = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(17, 16, 17, 16)
+            background = android.graphics.drawable.GradientDrawable().apply {
+                setColor(Color.WHITE)
+                cornerRadius = 22f
+                setStroke(1, Color.rgb(231, 235, 243))
+            }
+        }
+        box.addView(TextView(this).apply {
+            text = "$number  ·  $title"
+            textSize = 17f
+            typeface = Typeface.DEFAULT_BOLD
+            setTextColor(Color.rgb(31, 44, 70))
+        })
+        box.addView(TextView(this).apply {
+            text = subtitle
+            textSize = 12f
+            setTextColor(Color.rgb(120, 130, 148))
+            setPadding(0, 4, 0, 12)
+        })
+        box.layoutParams = LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = 13 }
+        return box
+    }
+
+    private fun roundedField() = android.graphics.drawable.GradientDrawable().apply {
+        setColor(Color.rgb(247, 249, 253))
+        cornerRadius = 14f
+        setStroke(1, Color.rgb(222, 228, 239))
     }
 
     private fun label(value: String) = TextView(this).apply {
         text = value
-        textSize = 15f
-        setPadding(0, 14, 0, 4)
+        textSize = 13f
+        typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
+        setTextColor(Color.rgb(75, 88, 112))
+        setPadding(0, 12, 0, 2)
     }
 
-    private fun makeButton(value: String, action: () -> Unit) = Button(this).apply {
+    private fun makeButton(value: String, primary: Boolean = false, action: () -> Unit) = Button(this).apply {
         text = value
         isAllCaps = false
+        textSize = 14f
+        typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
+        setTextColor(if (primary) Color.WHITE else Color.rgb(43, 78, 139))
+        background = android.graphics.drawable.GradientDrawable().apply {
+            setColor(if (primary) Color.rgb(48, 105, 220) else Color.rgb(237, 243, 253))
+            cornerRadius = 15f
+        }
+        elevation = if (primary) 2f else 0f
+        minHeight = 48
+        setPadding(12, 8, 12, 8)
         setOnClickListener { action() }
-        layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = 7 }
+        layoutParams = LinearLayout.LayoutParams(-1, -2).apply { topMargin = 5 }
     }
 
     private fun showCloudflareSettings() {
